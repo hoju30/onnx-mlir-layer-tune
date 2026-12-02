@@ -455,30 +455,39 @@ static Value buildIntActivationQDQ(IRRewriter &rewriter, Location loc,
 // ===========================================================================
 // POSIT p<N>e<ES> fake-quant.
 //
-// Weight (compile-time constant) path: LUT-accelerated for N<=8
-// (p4e1/p6e1/p8e1) and bit-exact with sw::universal::posit<N,ES> -- the
-// table of decision boundaries and how it is built live in
+// Formats: the native posit runtime's 47 (nbits, es) pairs (4-7 and 9 bits
+// with es 0-3; 8, 10-16 and 32 bits with es 0-2; isNativePositFormat).
+//
+// Weight (compile-time constant) path, bit-exact with
+// sw::universal::posit<N,ES>: LUT-accelerated for N <= kPositLutMaxBits (8;
+// every es) -- the table of decision boundaries and how it is built live in
 // src/Dialect/Posit/PositLut.cpp (shared with other passes); each weight
 // element costs one binary search over at most 2^N-2 boundaries instead of a
-// general posit encode.
+// general posit encode. Wider formats are converted element by element by
+// Universal itself (fakeQuantPositDirect), which needs no 2^N table.
 //
 // Activation (runtime tensor) path: applyActivationQDQ below inserts one
 // posit.round_f32 op, which --convert-posit-to-krnl lowers to an inlined
 // lookup in the same table (no runtime call, posit_runtime.cpp untouched).
-// MIXEDP_POSIT_ACTIVATION=runtime -- and any (nbits, es) without a table --
-// keeps the original posit.from_f32/to_f32 pair instead, executed by
-// src/posit_runtime.cpp.
+// MIXEDP_POSIT_ACTIVATION=runtime -- and any (nbits, es) without a table,
+// i.e. N > 8 -- keeps the original posit.from_f32/to_f32 pair instead,
+// executed by src/posit_runtime.cpp (built with that format's
+// POSIT_RUNTIME_FMT_* define).
 // ===========================================================================
 
 static DenseElementsAttr fakeQuantWeightPosit(DenseElementsAttr floatAttr,
     unsigned nbits, unsigned es, SmallVectorImpl<float> *sink = nullptr) {
-  const PositLut *lut = getPositLutCached(nbits, es);
-  if (!lut)
-    return nullptr;
   SmallVector<float, 64> out;
   out.reserve(floatAttr.getNumElements());
+  if (const PositLut *lut = getPositLutCached(nbits, es)) {
+    for (float f : floatAttr.getValues<float>())
+      out.push_back(fakeQuantPositViaLut(f, *lut));
+    return fakeQuantResult(floatAttr, out, sink);
+  }
   for (float f : floatAttr.getValues<float>())
-    out.push_back(fakeQuantPositViaLut(f, *lut));
+    out.push_back(f);
+  if (!fakeQuantPositDirect(out.data(), out.data(), out.size(), nbits, es))
+    return nullptr; // not a native posit format
   return fakeQuantResult(floatAttr, out, sink);
 }
 
@@ -910,7 +919,8 @@ struct ConvertONNXToMixedPrecisionPass
 //   errors   per point and candidate activation format, per-channel sums of
 //            the activation QDQ error Q(t) - t and its square; int formats
 //            take their calibration range from MIXEDP_STATS_RANGES
-//            ({node: {slot: [min, max]}}).
+//            ({node: {slot: [min, max]}}); MIXEDP_STATS_SYMMETRIC=1 makes them
+//            the symmetric quantizer of that range (intSymmetricParams).
 //   criterion  grads + errors in one graph: every statistic the B + C
 //            criterion needs from one compiled model.
 //   values   (testing) every point tensor, flattened.
@@ -961,6 +971,27 @@ static std::pair<double, double> intActivationParams(
     scale = 1.0;
   double zeroPoint = std::clamp(std::nearbyint(qmin - lo / scale), qmin, qmax);
   return {scale, zeroPoint};
+}
+
+// (scale, zero point) of the symmetric intN activation quantizer of [lo, hi]:
+// exactly experiments/mixed_precision/eval_random_mixed_precision
+// .int_qparams_symmetric -- threshold T = max(|lo|, |hi|), scale
+// T / (2^(bits-1) - 1) (1 if that is not positive), zero point 0, codes over
+// the full [qmin, qmax]; in double.
+static std::pair<double, double> intSymmetricParams(
+    double lo, double hi, unsigned bits) {
+  double qmax = static_cast<double>((1 << (bits - 1)) - 1);
+  double scale = std::max(std::abs(lo), std::abs(hi)) / qmax;
+  if (!(scale > 0.0))
+    scale = 1.0;
+  return {scale, 0.0};
+}
+
+// MIXEDP_STATS_SYMMETRIC=1 (errors / criterion modes): int activation formats
+// use intSymmetricParams of the tap's range instead of intActivationParams.
+static bool statsSymmetric() {
+  const char *e = std::getenv("MIXEDP_STATS_SYMMETRIC");
+  return e && std::string(e) == "1";
 }
 
 // MIXEDP_STATS_NODES: comma-separated node names; when set, only those nodes'
@@ -1518,8 +1549,12 @@ struct MixedPrecisionCollectStatsPass
         for (const auto &[tag, spec] : formats) {
           double scale = 0.0, zeroPoint = 0.0;
           if (spec.family == FormatFamily::INT) {
-            std::tie(scale, zeroPoint) = intActivationParams(
-                tapRange[k]->first, tapRange[k]->second, spec.bits);
+            std::tie(scale, zeroPoint) =
+                statsSymmetric()
+                    ? intSymmetricParams(
+                          tapRange[k]->first, tapRange[k]->second, spec.bits)
+                    : intActivationParams(
+                          tapRange[k]->first, tapRange[k]->second, spec.bits);
             intParams[tag] = llvm::json::Array{scale, zeroPoint};
           }
           // An int QDQ dividing by a SCALAR constant directly after a MatMul

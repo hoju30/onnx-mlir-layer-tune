@@ -1,0 +1,155 @@
+{
+  "snapshot_version": "v0.2-split.2",
+  "archive_date": "2026-11-12",
+  "purpose": "Immutable pre-change seven-role specification snapshot",
+  "archive": "v0.2-split.2_seven_roles.zip",
+  "archive_sha256": "d51152a62913105d4a7b162864da01202da5a732964833157d41f68e66935990",
+  "file_count": 29,
+  "files": [
+    {
+      "path": "agents/activation.md",
+      "sha256": "766ea6b205541dd4f926ff027ec6b3180341d674836622adcdbc6163d8dda0da",
+      "bytes": 8318
+    },
+    {
+      "path": "agents/compiler.md",
+      "sha256": "547401e08b68eb774279856d006f8333f40b3bc74d86583cd248386366fd9ff7",
+      "bytes": 8294
+    },
+    {
+      "path": "agents/coordinator.md",
+      "sha256": "8dded02daa71d511346973c3289a9379f4896779211467996c84b8e301a1f120",
+      "bytes": 9269
+    },
+    {
+      "path": "agents/evaluation.md",
+      "sha256": "77b72f840cafecf3d58118a6af6c2c0d2ddafe5935077b6e95246caa7905766b",
+      "bytes": 12046
+    },
+    {
+      "path": "agents/profiling.md",
+      "sha256": "4b4077007c47a67a9b61d379cc78f325b677fd7d290a39605cade9c74206bf67",
+      "bytes": 10636
+    },
+    {
+      "path": "agents/quantizer.md",
+      "sha256": "7b3bdea77fd84232469ee585039c3391b97337611eb2ccbaae68333ac3ab1bd9",
+      "bytes": 9398
+    },
+    {
+      "path": "agents/search.md",
+      "sha256": "f61400de1db44a54603c456117f151ee8dc94ba0839a43751c5a7305f41eb785",
+      "bytes": 8885
+    },
+    {
+      "path": "configs/agent_policies/activation.yaml",
+      "sha256": "bd77379edbf0b9b5d4600ce82262bcd4bfe2c5becbbc93e1c09b5e71d754b4fb",
+      "bytes": 2653
+    },
+    {
+      "path": "configs/agent_policies/compiler.yaml",
+      "sha256": "a2912a0965b06d739c5e4a24f5dbd72e3c22bb71249fff5200a35297a9ff85d0",
+      "bytes": 2716
+    },
+    {
+      "path": "configs/agent_policies/coordinator.yaml",
+      "sha256": "52a949cd80263857b19edde0dd507afa192330b862acc3b016756392802db9f3",
+      "bytes": 4381
+    },
+    {
+      "path": "configs/agent_policies/evaluation.yaml",
+      "sha256": "3df4b7e0a767f2272959cf56e40b49e3bc20ada0448f6a729a01c71da0383bc5",
+      "bytes": 3550
+    },
+    {
+      "path": "configs/agent_policies/profiling.yaml",
+      "sha256": "6fc7be2a21773d38c6ddc9acc76c20f1196591bb91253d23f2be40873d6428e7",
+      "bytes": 2890
+    },
+    {
+      "path": "configs/agent_policies/quantizer.yaml",
+      "sha256": "a0547e67f6d45b4a28a3755edcd3bc0b5cc3d25fda08eb178e2723192e079a58",
+      "bytes": 2781
+    },
+    {
+      "path": "configs/agent_policies/search.yaml",
+      "sha256": "e7d944040005d47d3f781da8cead6f9f9b82bbe5b94f6d7dcd2380cf9ce5e663",
+      "bytes": 2724
+    },
+    {
+      "path": "configs/capability_registry.example.yaml",
+      "sha256": "8542c16795da76314b989de6aa3fb4935a1dbf024230028935de7a3b13f58ef9",
+      "bytes": 2904
+    },
+    {
+      "path": "configs/experiment.example.yaml",
+      "sha256": "bb3b3d6c36064e8daa46dae906747f93fe0af620839f4712288e0336c4923536",
+      "bytes": 2419
+    },
+    {
+      "path": "configs/llm_backend.example.yaml",
+      "sha256": "feeb2062e664388827729e53b7adc323a3a7bf4ed898d75e648317908469f96a",
+      "bytes": 6419
+    },
+    {
+      "path": "configs/README.md",
+      "sha256": "f0eb25436dee1127e2e3ef50300078d1fb3b0b2f769b2c252500743726910d34",
+      "bytes": 9709
+    },
+    {
+      "path": "implementation_plan.md",
+      "sha256": "ca08754172d9ba6d934aae9545eaba23c28404782dfa638b55098a5e1d645c62",
+      "bytes": 16546
+    },
+    {
+      "path": "MIGRATION.md",
+      "sha256": "68617f3efb98258ee21f5f1c82f2716535e6da64548d6343604a48527f4aa3c8",
+      "bytes": 4701
+    },
+    {
+      "path": "README.md",
+      "sha256": "1b9e0ecd89ad5c08b73a78c05dfa267f619698d6821499b02c9acda6ec54ecb1",
+      "bytes": 4863
+    },
+    {
+      "path": "research_plan.md",
+      "sha256": "580657696d56b7ed236d8781be50041f3e36cd78390e9eecfc670cb653a1fda5",
+      "bytes": 5708
+    },
+    {
+      "path": "shared/contracts_and_runtime.md",
+      "sha256": "a28deeeac0a61d6286e7c4c1845a36e242442a294df7901cb7562cfe71e3c427",
+      "bytes": 29602
+    },
+    {
+      "path": "shared/openrouter_react.md",
+      "sha256": "83356621b0345294c742513c137e01c04b6d4e702e3fab3177ac0ab134289754",
+      "bytes": 13383
+    },
+    {
+      "path": "shared/qhhg.md",
+      "sha256": "d6105f528bb07897481b0cb99e8c904dd39a0bebc53ef296b76b804d05c2ee6b",
+      "bytes": 23513
+    },
+    {
+      "path": "shared/tools_and_capabilities.md",
+      "sha256": "e13ba99dcdbb51c5b6b328c60c9f52fededee41892555a4af972811fa1fda63d",
+      "bytes": 3931
+    },
+    {
+      "path": "source_manifest.json",
+      "sha256": "3bc837628707eb044bc354532eb6434eec5573c2e948e150daaf3827039e8130",
+      "bytes": 9556
+    },
+    {
+      "path": "validation_report.json",
+      "sha256": "b5e1dd9d9ec0588982089c5d71988df2ea5f2a960d1e6bc48f9ff89f37784b8b",
+      "bytes": 1504
+    },
+    {
+      "path": "workflow.md",
+      "sha256": "da382ca8a6b3d57d7b5c7adbb6d0302fdde37b8904c99a211e7680421bf493dd",
+      "bytes": 16726
+    }
+  ]
+}

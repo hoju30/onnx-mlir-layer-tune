@@ -1,0 +1,48 @@
+# 四 Agent 規格與配置範例；尚無 loader，能力須啟動探測後才能執行。
+spec_metadata:
+  format: "mpq-tool-module-spec/0.2"
+  package_version: "v0.2-split.3"
+  date: "2026-11-12"
+  status: "SPEC_EXAMPLE_NOT_RUNTIME_CONFIG"
+  loader_implemented: false
+  source_manifest_ref: "../../source_manifest.json"
+module_id: "compiler"
+execution_kind: "deterministic_tool_module"
+llm_enabled: false
+agent_delegation_target: false
+grant_budget: false
+modify_global_hard_limits: false
+accept_global_best: false
+references:
+  module_spec: "../../modules/compiler.md"
+  shared_protocol: "../../shared/contracts_and_runtime.md"
+  tools: "../../shared/tools_and_capabilities.md"
+  experiment: "../experiment.example.yaml"
+  capabilities: "../capability_registry.example.yaml"
+policy_owners:
+  - "coordinator"
+  - "quantization_policy"
+operations:
+  apply_transform:
+    mapping_kind: "proposed_typed_tool"
+    tool_ref: "../../shared/tools_and_capabilities.md::apply_transform"
+  validate_fp_equivalence:
+    mapping_kind: "proposed_typed_tool"
+    tool_ref: "../../shared/tools_and_capabilities.md::validate_fp_equivalence"
+  compile_and_verify:
+    mapping_kind: "proposed_typed_tool"
+    tool_ref: "../../shared/tools_and_capabilities.md::compile_and_verify"
+execution_requirements:
+  require_registered_verified_adapter_and_pass: true
+  require_authorized_task_and_budget_grant: true
+  supported_pass_registry_ref: "runtime.verified_supported_pass_registry"
+  compile_target_ref: null
+  validation_tolerance_ref: null
+  quantizer_config_ref: "runtime.quantization_policy_candidate_ids"
+  allocation_plan_ref: "runtime.resolved_search_allocation_plan"
+  execution_ref: "experiment.execution"
+boundaries:
+  - "不使用 LLM、Prompt 或自主 role loop。"
+  - "執行已指定改寫 / QDQ / Fake Quant / 編譯 / Verifier；不自行改變格式、候選或全域限制。"
+  - "OS+ 先驗證未量化 FP 等價，再刷新受影響統計與 Cost 並重搜。"
+  - "只保存真實工具產物、版本、Pass Chain、錯誤及 Invalidation；不宣稱 QDQ 等於實機 Kernel 加速。"

@@ -123,9 +123,10 @@ class PositLut:
 
     def __init__(self, oracle, fmt):
         self.oracle, self.fmt = oracle, fmt
-        probe = np.concatenate([np.logspace(-40, 38, 400001, dtype=np.float64), [0.0]]).astype(np.float32)
-        probe = np.concatenate([-probe, probe])
-        vals = np.unique(oracle(probe, fmt))
+        spec = erm.posit_spec(fmt)
+        if spec is None or spec[0] > 16:
+            raise ValueError(f"{fmt}: a posit table needs a native posit format of at most 16 bits")
+        vals = np.unique(oracle.values(fmt))         # every finite value of the format (decoded bit patterns)
         vals = vals[np.isfinite(vals)]
         self.values = np.sort(vals).astype(np.float32)
         lo, hi = _order_key_np(self.values[:-1]), _order_key_np(self.values[1:])

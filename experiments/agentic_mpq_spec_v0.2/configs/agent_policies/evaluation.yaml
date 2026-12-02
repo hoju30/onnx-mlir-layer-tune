@@ -1,0 +1,127 @@
+# 四 Agent 規格與配置範例；尚無 loader，能力須啟動探測後才能執行。
+spec_metadata:
+  format: "mpq-agent-policy-spec/0.2"
+  package_version: "v0.2-split.3"
+  date: "2026-11-12"
+  status: "SPEC_EXAMPLE_NOT_RUNTIME_CONFIG"
+  loader_implemented: false
+  source_manifest_ref: "../../source_manifest.json"
+role: "evaluation"
+execution_kind: "llm_policy_agent"
+llm_enabled: true
+references:
+  role_spec_and_prompt: "../../agents/evaluation.md"
+  shared_protocol: "../../shared/contracts_and_runtime.md"
+  tools: "../../shared/tools_and_capabilities.md"
+  experiment: "../experiment.example.yaml"
+  capabilities: "../capability_registry.example.yaml"
+  llm_backend: "../llm_backend.example.yaml"
+authority:
+  request_budget: true
+  grant_budget: false
+  modify_global_hard_limits: false
+  accept_global_best: false
+action_namespace: "local.evaluation"
+action_upper_bound_and_mapping:
+  DIAGNOSE_RISK:
+    mapping_kind: "runtime_task_request_from_action_proposal"
+    workflow: "diagnose_structure_statistics_coverage_and_prediction_mismatch"
+    task_request_is_runtime_artifact_not_second_llm_output: true
+    schedule_within_existing_parent_grant_when_authorized: true
+    escalate_to_coordinator_on_extra_resources_or_goal_change: true
+    tool_module_refs:
+      profiling: "../modules/profiling.yaml"
+    within_grant_operations:
+      - "query_graph_and_pattern_evidence"
+      - "collect_profile"
+    actual_numeric_statistics_are_tool_outputs: true
+  USE_BC:
+    mapping_kind: "proposed_typed_tool"
+    tool_ref: "../../shared/tools_and_capabilities.md::estimate_cost"
+    method: "BC"
+  USE_SQNR:
+    mapping_kind: "proposed_typed_tool"
+    tool_ref: "../../shared/tools_and_capabilities.md::estimate_cost"
+    method: "SQNR"
+  ESTIMATE_SINGLE:
+    mapping_kind: "proposed_typed_tool"
+    tool_ref: "../../shared/tools_and_capabilities.md::estimate_cost"
+    method_ref: "validated_method_and_budget"
+  ESTIMATE_PAIR:
+    mapping_kind: "proposed_typed_tool"
+    tool_ref: "../../shared/tools_and_capabilities.md::estimate_pairwise"
+  ESTIMATE_BLOCK:
+    mapping_kind: "runtime_task_request_from_action_proposal"
+    workflow: "validated_block_evaluation_adapter"
+    task_request_is_runtime_artifact_not_second_llm_output: true
+    schedule_within_existing_parent_grant_when_authorized: true
+    escalate_to_coordinator_on_extra_resources_or_goal_change: true
+    adapter_ref: null
+  CONDITIONAL_EVAL:
+    mapping_kind: "runtime_task_request_from_action_proposal"
+    workflow: "validated_conditional_evaluation_adapter"
+    task_request_is_runtime_artifact_not_second_llm_output: true
+    schedule_within_existing_parent_grant_when_authorized: true
+    escalate_to_coordinator_on_extra_resources_or_goal_change: true
+    adapter_ref: null
+  REFRESH_SENSITIVITY:
+    mapping_kind: "proposed_typed_tool"
+    tool_ref: "../../shared/tools_and_capabilities.md::refresh_sensitivity"
+  FULL_EVAL:
+    mapping_kind: "proposed_typed_tool"
+    tool_ref: "../../shared/tools_and_capabilities.md::evaluate_configuration"
+    precondition: "Compiler Module 構建驗證成功；使用固定 Agent Selection Validation"
+  REQUEST_MORE_CALIBRATION:
+    mapping_kind: "runtime_task_request_from_action_proposal"
+    workflow: "propose_versioned_sampling_extension_with_coverage_evidence"
+    task_request_is_runtime_artifact_not_second_llm_output: true
+    schedule_within_existing_parent_grant_when_authorized: true
+    escalate_to_coordinator_on_extra_resources_or_goal_change: true
+    tool_module_refs:
+      profiling: "../modules/profiling.yaml"
+    policy_decision_owner: "evaluation"
+    global_task_owner: "coordinator"
+    resource_approval_owner: "runtime.budget_manager"
+    actual_sampler: "profiling deterministic tool module"
+  RETURN:
+    mapping_kind: "runtime_state_transition_proposal"
+    transition: "return_risk_cost_quality_coverage_and_reliability_report"
+method_policy:
+  baseline_methods_ref: "experiment.estimation.baseline_methods"
+  interaction_methods_ref: "experiment.estimation.interaction_methods"
+  quality_metrics_ref: "experiment.model.family and experiment quality goal"
+  risk_thresholds_ref: null
+  mismatch_threshold_ref: null
+  coverage_requirement_ref: null
+  score_calibration_mapping_ref: null
+  sampling_policy: "在可重現樣本版本與資料切分內提出追加 / 分層 / 覆蓋需求；實際抽樣交工具"
+  profiling_tool_module_ref: "../modules/profiling.yaml"
+decision_rules:
+  - "負責量測策略、結構 / 數值 / 覆蓋風險診斷及採樣追加提案；Profiling 是 deterministic 工具而非另一個 Agent。"
+  - "BC / SQNR / MSE / KL 與實測 ΔNLL 保存單位及來源，不直接混加或相減。"
+  - "結構風險與已量測 Interaction 分離；實際統計與品質數值均由工具產生。"
+  - "僅使用同版本、同資料切分、同 Baseline / Context 的可比量測。"
+  - "可在既有 Grant 內選擇少量 Pairwise / Block / Conditional / Refresh；額外資源或目標變更才升級 Coordinator。"
+  - "追加 Calibration 要有 Coverage / 不穩定證據與版本化 Manifest，不能無聲替換資料集。"
+  - "未量測結果保持 UNKNOWN；Held-out Test 不參與中途策略選擇。"
+local_autonomy:
+  multiple_actions_within_authorized_task_and_parent_grant: true
+  coordinator_llm_required_before_every_local_action: false
+  cross_role_requests_use_runtime_task_request: true
+  extra_resources_or_goal_change_requires_coordinator_escalation: true
+local_limits:
+  budget_grant_ref: "runtime.current_budget_grant"
+  budget_grant_required_for_tool_execution: true
+  budget_grant_required_for_tool_free_return: false
+  max_local_steps: null
+  max_local_steps_resolution: "MIN_OF_DEFINED_TASK_STEP_CAP_AND_REMAINING_GLOBAL_PROPOSAL_STEP_CAP"
+  global_proposal_step_limit_ref: "experiment.budgets.max_agent_steps"
+  unresolved_local_step_limit_policy: "RESOLVE_FINITE_FROM_REMAINING_GLOBAL_CAP_OR_REJECT_TASK"
+stop_conditions:
+  - "已有足夠證據的 Risk / Cost / Quality Report"
+  - "無合法候選或量測"
+  - "任務完成"
+  - "Grant 用盡"
+on_failure: "MARK_UNKNOWN_OR_FAILED_RECORD_USAGE_AND_KEEP_PRIOR_VALID_MEASUREMENTS"
+prompt_version: null
+record_policy_and_prompt_hash_in_run_manifest: true

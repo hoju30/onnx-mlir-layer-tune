@@ -298,10 +298,13 @@ def stats_build(tools, work, base, name, env, levels, budget):
     d.mkdir(exist_ok=True)
     layout_path, inst = d / f"{name}_layout.json", d / f"{name}.onnx.mlirbc"
     errors = env["MIXEDP_STATS_MODE"] == "errors"
+    # error statistics of posit activations wider than a rounding table go through the posit runtime
+    runtime = erm.posit_runtime_formats(env.get("MIXEDP_STATS_FORMATS", "").split(",")) if errors else None
+    posit_obj = erm.build_posit_runtime(tools, work, runtime) if runtime else None
     with budget.hold(build_gb(base, env["MIXEDP_STATS_MODE"])):
         _, t_pass = erm.run([tools.opt, base, "--shape-inference", "--mixedp-collect-stats", "--emit-bytecode",
                              "-o", inst], env={**env, "MIXEDP_STATS_LAYOUT": str(layout_path)})
-        so, info = erm.build_so(tools, d, name, inst, None, None, uses_posit=errors, uses_f16=errors,
+        so, info = erm.build_so(tools, d, name, inst, None, posit_obj, uses_posit=errors, uses_f16=errors,
                                 opt=levels[1], krnl_opt=levels[0], constants_to_file=True, bytecode=True)
     for p in d.glob(f"{name}.*"):              # keep the .so and its constants file
         if p.suffix in (".mlir", ".mlirbc", ".ll", ".bc"):
@@ -348,7 +351,7 @@ def child_stats(so, postfix, lib, inputs_path, index, onehot_path, result_index,
     print(json.dumps({"run_s": t_run, "peak_rss_gb": peak_kb / 1048576}))
 
 
-def native_tables(spec, tools, work, log, workers=os.cpu_count(), input_grad="total"):
+def native_tables(spec, tools, work, log, workers=os.cpu_count(), input_grad="total", formats=None):
     """B[node][w], C[node][a] for spec.names, the int ranges by tensor, and the time of every stage.
 
     After the import, three independent chains run concurrently:
@@ -368,7 +371,10 @@ def native_tables(spec, tools, work, log, workers=os.cpu_count(), input_grad="to
     (-O1, -O1), MatMul models at (-O3, -O0); the errors shards are (-O3, -O0) for both.
     input_grad="branch" only adds work/table_branch.json (the input term from each consumer's own input-edge
     gradient); the returned B, C are always the total-gradient table. A search with branch costs must read that file
-    (run_qwen_branch_ablation.py does)."""
+    (run_qwen_branch_ablation.py does).
+    formats: the quantized formats of B (weights) and C (activations), default QUANT (GRID11 without fp32); any format
+    of the pass's grid (INT, every native posit p<N>e<ES>, f16, bf16)."""
+    quant = tuple(formats) if formats else QUANT
     timing, stages = {}, {}
     t_all = time.time()
     budget = MemoryBudget(0.8 * mem_available_gb())
@@ -407,7 +413,7 @@ def native_tables(spec, tools, work, log, workers=os.cpu_count(), input_grad="to
         with budget.hold(build_gb(base)):
             erm.run([tools.opt, base, "--mixedp-collect-stats", "--emit-bytecode", "-o", work / "unchanged.mlirbc"],
                     env={"MIXEDP_STATS_MODE": "weights", "MIXEDP_WEIGHT_PER_CHANNEL": "1",
-                         "MIXEDP_STATS_FORMATS": ",".join(QUANT), "MIXEDP_STATS_LAYOUT": str(wjson)})
+                         "MIXEDP_STATS_FORMATS": ",".join(quant), "MIXEDP_STATS_LAYOUT": str(wjson)})
         (work / "unchanged.mlirbc").unlink()
         return {e["node"]: e for e in json.loads(wjson.read_text())["nodes"]}
 
@@ -423,7 +429,7 @@ def native_tables(spec, tools, work, log, workers=os.cpu_count(), input_grad="to
     def errors_shard(j):
         t0 = time.time()
         so, lay, steps = stats_build(tools, work, base, f"errors{j}",
-                                     {"MIXEDP_STATS_MODE": "errors", "MIXEDP_STATS_FORMATS": ",".join(QUANT),
+                                     {"MIXEDP_STATS_MODE": "errors", "MIXEDP_STATS_FORMATS": ",".join(quant),
                                       "MIXEDP_STATS_RANGES": str(work / "ranges_by_point.json"),
                                       "MIXEDP_STATS_NODES": ",".join(shards[j])}, levels["errors"], budget)
         t1 = time.time()
@@ -485,8 +491,8 @@ def native_tables(spec, tools, work, log, workers=os.cpu_count(), input_grad="to
             t, key = taps[p["tap"]], (p["node"], p["slot"])
             c = t["channels"]
             assert c == len(g2[key]) and t["positions"] == pos[key], ("grads / errors tap mismatch", key)
-            s1[key] = {f: ve[:, t["errors"][f]:t["errors"][f] + c].sum(0) for f in QUANT}
-            s2[key] = {f: ve[:, t["errors"][f] + c:t["errors"][f] + 2 * c].sum(0) for f in QUANT}
+            s1[key] = {f: ve[:, t["errors"][f]:t["errors"][f] + c].sum(0) for f in quant}
+            s2[key] = {f: ve[:, t["errors"][f] + c:t["errors"][f] + 2 * c].sum(0) for f in quant}
     assert set(s1) == set(g2), "grads and errors builds disagree on the quantization points"
     g2w = {w["node"]: vg[:, w["offset"]:w["offset"] + w["channels"]].sum(0) for w in lay_g["weights"]}
     epc = {w["node"]: w["elements_per_channel"] for w in lay_g["weights"]}
@@ -507,13 +513,13 @@ def native_tables(spec, tools, work, log, workers=os.cpu_count(), input_grad="to
     B, C, C_branch = {}, {}, {}
     for n in spec.names:
         G = g2w[n] / epc[n]
-        err2 = {f: np.array([np.inf if v is None else v for v in werr[n]["err2"][f]]) for f in QUANT}  # null: overflow
-        B[n] = {"fp32": 0.0, **{f: float((G * err2[f]).sum()) for f in QUANT}}
+        err2 = {f: np.array([np.inf if v is None else v for v in werr[n]["err2"][f]]) for f in quant}  # null: overflow
+        B[n] = {"fp32": 0.0, **{f: float((G * err2[f]).sum()) for f in quant}}
         C[n] = {"fp32": 0.0, **{f: a_cost((n, "x"), f, (g2[(n, "x")], gc[(n, "x")])) +
-                                a_cost((n, "y"), f, (g2[(n, "y")], gc[(n, "y")])) for f in QUANT}}
+                                a_cost((n, "y"), f, (g2[(n, "y")], gc[(n, "y")])) for f in quant}}
         if n in branch:
             C_branch[n] = {"fp32": 0.0, **{f: a_cost((n, "x"), f, branch[n]) +
-                                           a_cost((n, "y"), f, (g2[(n, "y")], gc[(n, "y")])) for f in QUANT}}
+                                           a_cost((n, "y"), f, (g2[(n, "y")], gc[(n, "y")])) for f in quant}}
     if branch:
         (work / "table_branch.json").write_text(json.dumps({"B": B, "C": C_branch}) + "\n")
     timing["table_s"] = time.time() - t0

@@ -1,0 +1,182 @@
+# 四 Agent 主方案與三 Agent 消融的設定格式提案；尚無 loader。
+spec_metadata:
+  format: "mpq-experiment-spec/0.2"
+  package_version: "v0.2-split.3"
+  date: "2026-11-12"
+  status: "SPEC_EXAMPLE_NOT_RUNTIME_CONFIG"
+  loader_implemented: false
+  source_manifest_ref: "../source_manifest.json"
+  source: "歷史 v0.2 §21 研究數值保留；backend ID HIGHS_MILP 正式遷移 MILP_HIGHS，新增四角色及有限搜尋設定"
+  capability_registry_ref: "capability_registry.example.yaml"
+  active_roles:
+    - "coordinator"
+    - "quantization_policy"
+    - "evaluation"
+    - "search"
+  role_policy_refs:
+    coordinator: "agent_policies/coordinator.yaml"
+    quantization_policy: "agent_policies/quantization_policy.yaml"
+    evaluation: "agent_policies/evaluation.yaml"
+    search: "agent_policies/search.yaml"
+  tool_module_refs:
+    profiling: "modules/profiling.yaml"
+    compiler: "modules/compiler.yaml"
+  llm_backend:
+    provider: "OPENROUTER"
+    config_ref: "llm_backend.example.yaml"
+role_resolution:
+  selected_variant: "FOUR_AGENT"
+  primary_variant: "FOUR_AGENT"
+  variants:
+    FOUR_AGENT:
+      effective_active_roles_ref: "spec_metadata.active_roles"
+      search_policy_owner: "search"
+      instantiate_search_llm_agent: true
+    THREE_AGENT:
+      effective_active_roles:
+        - "coordinator"
+        - "quantization_policy"
+        - "evaluation"
+      disabled_agent_roles:
+        - "search"
+      search_policy_owner: "coordinator"
+      inherited_search_policy_ref: "agent_policies/search.yaml"
+      binding_kind: "POLICY_DATA_IN_EXISTING_COORDINATOR_PROMPT"
+      instantiate_search_llm_agent: false
+      spawn_hidden_search_or_other_llm: false
+      run_search_action: "Coordinator 使用相同 Search Policy 產生 RUN_SEARCH 參數，再由 Runtime 執行工具；不追加 Search LLM turn"
+  policy_transfer_does_not_add_llm_role: true
+  compare_same_models_tools_candidates_data_and_global_budgets: true
+
+experiment_id: mpq_resnet18_agent_v1
+model:
+  family: cnn
+  name: resnet18
+  onnx_path: /path/to/resnet18.onnx
+
+data:
+  calibration:
+    source: imagenet_calibration
+    sampling: FIXED_RANDOM
+    num_samples: 50
+    seed: 42
+  validation:
+    source: imagenet_validation_subset
+    num_samples: 1000
+    seed: 2026
+  test:
+    source: imagenet_heldout_test
+    # Must be disjoint from calibration and agent-selection validation.
+
+precision_candidates:
+  weight: [INT4, INT6, INT8, FP16]
+  activation: [INT4, INT6, INT8, FP16]
+  # Posit / BF16 can be added only when the toolchain's
+  # capability registry declares the path supported.
+
+quantizer_integer:
+  symmetry: SYMMETRIC
+  signedness: SIGNED
+  calibration_mode: STATIC
+  granularity: [PER_TENSOR, PER_CHANNEL]
+  calibration_methods: [MINMAX, PERCENTILE, MSE, KL]
+  rounding: [NEAREST, STOCHASTIC, OPTIMIZED]
+  per_group_enabled: false
+  invalid_action_policy: reject
+
+activation:
+  options: [NONE, OS_PLUS]
+  rotation_enabled: false
+
+estimation:
+  baseline_methods: [BC, SQNR]
+  interaction_methods: [SELECTIVE_PAIRWISE, BLOCK_EVAL, CONDITIONAL_EVAL]
+  always_require_evidence: true
+
+search:
+  backend: MILP_HIGHS
+  limits:
+    size_ratio_to_w8: 0.70
+    bops_ratio_to_w8a8: 0.70
+
+  strategy_extensions:
+    LP_RELAXATION_REPAIR:
+      requested: false
+      require_implemented_verified_adapter: true
+      algorithm_ref: null
+      repair_algorithm_ref: null
+      repair_max_iterations: null
+      required_before_enable:
+        - "algorithm_ref"
+        - "repair_algorithm_ref"
+        - "repair_max_iterations"
+      unresolved_unselected_extension_blocks_milp: false
+    PARETO_BEAM:
+      requested: false
+      require_implemented_verified_adapter: true
+      algorithm_ref: null
+      beam_width: null
+      archive_size: null
+      max_expansions: null
+      diversity_definition_ref: null
+      metric_definition_ref: null
+      required_before_enable:
+        - "algorithm_ref"
+        - "beam_width"
+        - "archive_size"
+        - "max_expansions"
+        - "diversity_definition_ref"
+        - "metric_definition_ref"
+      unresolved_unselected_extension_blocks_milp: false
+  solver_limits:
+    time_limit_seconds: null
+    max_backend_calls: null
+    candidate_top_k: null
+    mip_relative_gap: null
+    required_before_backend_execution:
+      - "time_limit_seconds"
+      - "max_backend_calls"
+    required_before_candidate_proposal:
+      - "candidate_top_k"
+    candidate_top_k_must_be_positive_finite_integer: true
+    max_backend_calls_scope: "ENTIRE_EXPERIMENT_RUN_ALL_SEARCH_BACKENDS_COMBINED"
+    count_failed_and_timed_out_backend_invocations: true
+    task_backend_call_limit_cannot_exceed_remaining_run_limit: true
+    null_required_limits_are_unlimited: false
+    mip_gap_is_final_quality_guarantee: false
+  first_increment:
+    local_autonomy_enabled: true
+    multiple_actions_within_authorized_task_and_grant: true
+    allowed_policy_dimensions:
+      - "candidate_pool"
+      - "verified_search_strategy"
+      - "global_or_local_scope"
+      - "missing_cost_requests"
+      - "finite_interaction_scope"
+      - "validation_candidates"
+    scope_options:
+      - "GLOBAL_ALLOCATION"
+      - "LOCAL_REPAIR"
+    preserve_global_resource_and_compatibility_constraints: true
+    unimplemented_extensions_are_available: false
+    on_timeout: "RETURN_TYPED_STATUS_AND_ANY_FEASIBLE_CANDIDATE_FOR_VALIDATION"
+
+budgets:
+  max_calibration_samples: 100
+  max_full_evaluations: 10
+  max_agent_steps: 40
+  max_walltime_seconds: 7200
+  proposal_step_accounting:
+    scope: "ENTIRE_EXPERIMENT_RUN_ALL_EFFECTIVE_ACTIVE_AGENTS"
+    include_global_and_local_action_proposals: true
+    include_invalid_and_rejected_proposals: true
+    multiply_limit_by_role_count: false
+    transport_retry_consumes_new_proposal_step: false
+    transport_retry_limits_ref: "llm_backend.request.max_attempts_and_shared_budgets"
+    hard_stop_without_new_llm_call_when_no_steps_remain: true
+
+execution:
+  fake_quant_only: true
+  require_compile_validation: true
+  log_all_actions: true
+  fixed_seeds: true

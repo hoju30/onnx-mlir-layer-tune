@@ -1,0 +1,185 @@
+# 第一階段 OpenRouter + ReAct 共用後端的設定格式提案。
+# 尚無 loader / adapter / API 呼叫；null 不表示無限額或已驗證支援。
+spec_metadata:
+  format: "mpq-llm-backend-spec/0.2"
+  package_version: "v0.2-split.3"
+  date: "2026-11-12"
+  status: "SPEC_EXAMPLE_NOT_RUNTIME_CONFIG"
+  stage: "INITIAL_OPENROUTER_REACT"
+  loader_implemented: false
+  adapter_implemented: false
+  live_api_called: false
+  design_ref: "../shared/openrouter_react.md"
+
+provider: "OPENROUTER"
+api_style: "CHAT_COMPLETIONS"
+base_url: "https://openrouter.ai/api/v1"
+endpoint: "/chat/completions"
+api_key_env: "OPENROUTER_API_KEY"
+model_env: "OPENROUTER_MODEL"
+# 2026-11-12 修正：OpenRouter 的 ID 是 anthropic/claude-sonnet-5.5（即 claude-sonnet-5-5）；
+# 原生 ID claude-sonnet-5-5 在 OpenRouter 上不是有效的模型 ID。
+model_id: "anthropic/claude-sonnet-5.5"
+
+model_resolution:
+  active_roles_ref: "experiment.spec_metadata.active_roles"
+  effective_role_resolution_ref: "experiment.role_resolution"
+  precedence:
+    - "environment.OPENROUTER_MODEL"
+    - "model_id"
+  require_nonempty_resolved_model_before_startup: true
+  require_one_shared_resolved_model: true
+  allow_role_model_override: false
+  persist_resolved_model_in_run_manifest: true
+
+routing:
+  # 以下是受控研究的初期政策，不是 OpenRouter 預設值。
+  require_parameters: true
+  allow_fallbacks: false
+  # 受控比較啟動前填入實際 provider slug 清單，並探測所需能力。
+  # allow_fallbacks=false 本身不保證不同請求都使用同一 provider。
+  provider_only: null
+  require_fixed_verified_provider_for_controlled_comparison: true
+  persist_requested_and_actual_provider_in_run_manifest: true
+
+request:
+  stream: false
+  max_output_tokens: null
+  request_timeout_seconds: null
+  max_attempts: null
+  # 2026-11-12 新增：送出 reasoning.effort（null 為 Provider 預設）；是否向 OpenRouter 要求 usage.cost。
+  reasoning_effort: null
+  include_usage: null
+
+api_parameter_mapping:
+  request.max_output_tokens: "max_tokens"
+  request.stream: "stream"
+  routing.require_parameters: "provider.require_parameters"
+  routing.allow_fallbacks: "provider.allow_fallbacks"
+  routing.provider_only: "provider.only"
+  note: "本地設定鍵不直接等同 API body；Adapter 必須依啟動探測結果產生有效參數。"
+
+tool_protocol:
+  required_native_function_call_support: true
+  allowed_exposed_functions:
+    - "submit_action"
+  function:
+    name: "submit_action"
+    description: "Submit one ActionProposal for local Runtime validation; this function does not execute numeric or compiler tools."
+    parameters_contract: "ActionProposal"
+    parameters_schema_ref: "../shared/contracts_and_runtime.md#action-proposal-v02"
+    parameters_schema_resolution: "CONCEPTUAL_DOCUMENT_REFERENCE_NOT_EXISTING_SCHEMA_FILE"
+    strict: null
+  # 2026-11-12 修正：共用模型拒絕強制指定工具（tool_choice 指向函式會回 400），改為 auto；
+  # 模型未呼叫或呼叫不合法時依 missing_tool_call_policy 回報錯誤 Observation。
+  tool_choice: "auto"
+  # 2026-11-12 移除 parallel_tool_calls：OpenRouter 上此模型的所有 endpoint 都不支援該參數，
+  # 搭配 require_parameters 會找不到可路由的 endpoint。單一呼叫改由 Runtime 檢查。
+  # 是否原樣回傳 assistant 的 reasoning_details（歷史只增不改），須由能力探測確認。
+  preserve_reasoning_details: null
+  require_exactly_one_submit_action_call_per_response: true
+  reject_unexpected_function_or_multiple_calls: true
+  expose_local_numeric_or_compiler_tools: false
+  silent_plain_json_fallback: false
+  missing_tool_call_policy: "RECORD_PROTOCOL_ERROR_OBSERVATION_WITHOUT_EXECUTING_TOOLS"
+
+react_control:
+  controller: "COORDINATOR_WITH_ROLE_SPECIFIC_LOCAL_REACT"
+  observation_ref: "../shared/contracts_and_runtime.md"
+  action_payload: "submit_action.arguments IS ActionProposal"
+  local_runtime_preflight:
+    - "PARSE_AND_VALIDATE_ACTION_SCHEMA"
+    - "VERIFY_ROLE_AND_ALLOWED_ACTIONS"
+    - "VERIFY_CAPABILITIES_TARGETS_ARTIFACT_VERSIONS_AND_PRECONDITIONS"
+    - "CHECK_BUDGET_UPPER_BOUND_AND_RESERVE_TOOL_BUDGET_WHEN_REQUIRED"
+    - "EXECUTE_REGISTERED_LOCAL_ADAPTER_ONLY_AFTER_PREFLIGHT_SUCCEEDS"
+    - "VERIFY_RESULT_COMMIT_USAGE_AND_INVALIDATE_DEPENDENT_CACHE"
+  record_only_auditable_decision_summary_and_evidence: true
+  require_full_private_chain_of_thought: false
+
+startup_validation:
+  require_positive_finite_global_proposal_step_limit: true
+  global_proposal_step_limit_ref: "experiment.budgets.max_agent_steps"
+  resolve_finite_local_step_limit_before_each_task: true
+  require_resolved_search_limits_only_before_the_relevant_action_or_backend: true
+  never_synthesize_missing_step_or_backend_limit_values: true
+  require_api_key_environment_variable: true
+  require_resolved_model: true
+  required_positive_finite_limits:
+    - "request.max_output_tokens"
+    - "request.request_timeout_seconds"
+    - "request.max_attempts"
+    - "budgets.max_llm_tokens"
+    - "budgets.max_usd"
+  require_nonempty_verified_provider_only_for_controlled_comparison: true
+  required_provider_parameter_support:
+    - "tools"
+    - "tool_choice"
+    - "max_tokens"
+  require_live_capability_probe_before_research_run: true
+  require_resolved_retry_backoff_policy: true
+  strict_schema_support_probe_required: true
+  resolve_strict_setting_and_record_before_run: true
+  unresolved_strict_or_required_support_policy: "REJECT_STARTUP_UNTIL_EXPLICITLY_RESOLVED"
+  runtime_action_schema_validation_required_even_if_strict_enabled: true
+  reject_missing_required_values_instead_of_using_unlimited_defaults: true
+
+retry_policy:
+  max_attempts_ref: "request.max_attempts"
+  max_attempts_includes_initial_request: true
+  respect_retry_after: true
+  retryable_http_status:
+    - 429
+    - 502
+    - 503
+  nonretryable_http_status:
+    - 400
+    - 401
+    - 402
+    - 403
+    - 422
+  unlisted_failure_policy: "RETURN_TYPED_FAILURE_UNLESS_EXPLICIT_RETRY_POLICY_IS_RESOLVED"
+  backoff_policy_ref: null
+  retry_requires_remaining_time_token_and_usd_budget: true
+  action_schema_error_policy: "RECORD_ERROR_OBSERVATION_NOT_TRANSPORT_RETRY"
+  missing_or_invalid_tool_call_policy: "RECORD_ERROR_OBSERVATION_NOT_TRANSPORT_RETRY"
+  transport_timeout_policy: "KEEP_RESERVATION_MARK_USAGE_UNKNOWN_AND_RECONCILE_NO_AUTOMATIC_RETRY"
+  unknown_usage_must_not_be_recorded_as_zero: true
+  record_each_retry_attempt_separately: true
+  never_repeat_already_committed_local_tool_effects: true
+  retries_and_invalid_responses_count_toward_actual_usage: true
+
+response_validation:
+  http_success_status_alone_is_insufficient: true
+  reject_top_level_error: true
+  reject_choice_error: true
+  reject_finish_reason_error: true
+  usage_is_returned_by_default: true
+  read_usage_fields:
+    - "prompt_tokens"
+    - "completion_tokens"
+    - "total_tokens"
+    - "cost"
+  unavailable_or_timeout_usage_policy: "MARK_UNKNOWN_KEEP_RESERVATION_AND_RECONCILE"
+
+budgets:
+  max_llm_tokens: null
+  max_usd: null
+  require_budget_manager_reservation_before_llm_request: true
+  allocate_from_parent_grant_when_resource_already_reserved: true
+  prohibit_duplicate_global_reservation_for_global_and_local_actions: true
+  hard_stop_without_llm_when_budget_unavailable: true
+  shared_across_active_agents: true
+  proposal_step_accounting_ref: "experiment.budgets.proposal_step_accounting"
+  scope: "ENTIRE_EXPERIMENT_RUN_LLM_USAGE_ACROSS_EFFECTIVE_ACTIVE_AGENTS_AND_ATTEMPTS"
+  role_policy_may_relax_limits: false
+  request_and_retry_usage_must_be_settled: true
+  null_means_unlimited: false
+
+run_manifest:
+  record_effective_active_roles_variant_and_policy_bindings: true
+  record_resolved_config_and_hash: true
+  record_resolved_model_and_actual_provider: true
+  record_capability_probe_and_strict_setting: true
+  record_request_ids_attempts_usage_costs_and_failures: true
+  persist_api_key_value: false

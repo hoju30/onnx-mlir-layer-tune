@@ -1,0 +1,59 @@
+{
+  "package_version": "v0.2-split.3",
+  "date": "2026-11-12",
+  "status": "PASS",
+  "active_agent_count": 4,
+  "active_roles": [
+    "coordinator",
+    "quantization_policy",
+    "evaluation",
+    "search"
+  ],
+  "deterministic_non_llm_modules": [
+    "profiling",
+    "compiler"
+  ],
+  "role_prompt_policy_action_counts": {
+    "coordinator": 13,
+    "quantization_policy": 7,
+    "evaluation": 11,
+    "search": 9
+  },
+  "markdown_files_checked": 17,
+  "yaml_files_checked": 9,
+  "markdown_local_links_and_anchors": 189,
+  "yaml_file_anchor_and_tool_references": 86,
+  "json_examples": 11,
+  "python_pseudocode_blocks": 7,
+  "yaml_validation": "Restricted YAML-subset parsing with duplicate-key, indentation, value, routing, reference and role-policy checks; independent YAML parser and runtime loader unavailable.",
+  "original_numbered_sections_mapped": 27,
+  "historical_experiment_numeric_fields_preserved": [
+    "data.calibration.num_samples",
+    "data.calibration.seed",
+    "data.validation.num_samples",
+    "data.validation.seed",
+    "search.limits.size_ratio_to_w8",
+    "search.limits.bops_ratio_to_w8a8",
+    "budgets.max_calibration_samples",
+    "budgets.max_full_evaluations",
+    "budgets.max_agent_steps",
+    "budgets.max_walltime_seconds"
+  ],
+  "original_role_formulas_and_domain_json_examples_preserved": 11,
+  "source_file_present": false,
+  "original_source_sha256": "048dea41c7c10cca82a5e0549995971e3f943bc86f11e1ddfa0048a7664bfa95",
+  "original_source_hash_recomputed_this_update": false,
+  "pre_change_snapshot": "archive/v0.2-split.2_seven_roles.zip",
+  "snapshot_file_count": 29,
+  "snapshot_crc_and_all_file_hashes_verified": true,
+  "three_agent_ablation_search_policy_transferred_without_hidden_llm": true,
+  "accept_updates_incumbent_without_stopping_run_and_stop_is_separate": true,
+  "lp_and_pareto_extensions_disabled_until_implemented_and_verified": true,
+  "original_experiment_yaml_preserved_byte_for_byte": false,
+  "experiment_yaml_change": "Authorized role indexes, finite search settings and HIGHS_MILP to MILP_HIGHS migration; original numeric settings checked against snapshot.",
+  "runtime_implemented": false,
+  "live_api_called": false,
+  "numerical_tools_executed": false,
+  "ppt_modified": false,
+  "errors": []
+}

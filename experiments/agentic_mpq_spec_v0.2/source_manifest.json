@@ -1,0 +1,444 @@
+{
+  "package_version": "v0.2-split.3",
+  "status": "specification_and_examples_only",
+  "source_file": "agentic_mixed_precision_workflow_spec_v0.2.md",
+  "source_sha256": "048dea41c7c10cca82a5e0549995971e3f943bc86f11e1ddfa0048a7664bfa95",
+  "source_modified": false,
+  "date": "2026-11-12",
+  "chapter_numbers_preserved": true,
+  "sections": [
+    {
+      "section": 0,
+      "source_heading": "## 0. 已確認的架構決策（Design Decisions）",
+      "source_line": 15,
+      "source_section_sha256_lf_trimmed": "0fec483a2f46a1ff00af61262440eb1e78505908daf378063d402006e1c2bbbe",
+      "destination": "workflow.md"
+    },
+    {
+      "section": 1,
+      "source_heading": "## 1. 研究範圍、目標與非目標",
+      "source_line": 42,
+      "source_section_sha256_lf_trimmed": "7f1199362de82aee2802c55f4fcc91b0c0dbd50cc6268c56458536c9a63fd0fa",
+      "destination": "workflow.md"
+    },
+    {
+      "section": 2,
+      "source_heading": "## 2. 全系統組成與 Ownership",
+      "source_line": 73,
+      "source_section_sha256_lf_trimmed": "6d897bb220846f385f271659a456937736b2381b06897435f31b8c0574dbdc9f",
+      "destination": "workflow.md"
+    },
+    {
+      "section": 3,
+      "source_heading": "## 3. 共用資料契約（Agent I/O Contract）",
+      "source_line": 148,
+      "source_section_sha256_lf_trimmed": "6383ec668eb7e92ac83f26470e437f7ed7aad4d215a7696fd8c06adaca8d3ea4",
+      "destination": "shared/contracts_and_runtime.md"
+    },
+    {
+      "section": 4,
+      "source_heading": "## 4. Agent 規格 ① Coordinator Agent",
+      "source_line": 229,
+      "source_section_sha256_lf_trimmed": "ad3193dd9df505e25080f17550882a0ed937f3c167166779fa30b59e15b7c419",
+      "destination": "agents/coordinator.md"
+    },
+    {
+      "section": 5,
+      "source_heading": "## 5. Agent 規格 ② Profiling Agent",
+      "source_line": 270,
+      "source_section_sha256_lf_trimmed": "a1946484a2dc7f775291b4f3d4cd48e791d21a2182a62339457c1e409b322300",
+      "destination": "modules/profiling.md"
+    },
+    {
+      "section": 6,
+      "source_heading": "## 6. Agent 規格 ③ Activation Agent",
+      "source_line": 350,
+      "source_section_sha256_lf_trimmed": "dcee6d8af9e73cc0b2608cc10c003a9a1884b65082c345d1769b4186bc608554",
+      "destination": "agents/quantization_policy.md"
+    },
+    {
+      "section": 7,
+      "source_heading": "## 7. Agent 規格 ④ Quantizer Agent",
+      "source_line": 400,
+      "source_section_sha256_lf_trimmed": "fa790ccb7c17dcb8e146e78ca1ce371a90204444b070914b3dec750f8f73f010",
+      "destination": "agents/quantization_policy.md"
+    },
+    {
+      "section": 8,
+      "source_heading": "## 8. Agent 規格 ⑤ Evaluation & Estimation Agent",
+      "source_line": 464,
+      "source_section_sha256_lf_trimmed": "1d9fefa0a1d1b8cd07182dc3cf99ec5d422a827e5b6b1c555e36edbc872c41f6",
+      "destination": "agents/evaluation.md"
+    },
+    {
+      "section": 9,
+      "source_heading": "## 9. Agent 規格 ⑥ Search Agent",
+      "source_line": 570,
+      "source_section_sha256_lf_trimmed": "bb6c3a6ba7a58259f40ccc6cf8973a6ef46fe5bc82aa34ba09b67466e2a82735",
+      "destination": "agents/search.md"
+    },
+    {
+      "section": 10,
+      "source_heading": "## 10. Agent 規格 ⑦ Compiler Agent",
+      "source_line": 639,
+      "source_section_sha256_lf_trimmed": "dc303117ef81742fb40efa59c05132d0fb612a15329b07de2ef3ada9a49e6136",
+      "destination": "modules/compiler.md"
+    },
+    {
+      "section": 11,
+      "source_heading": "## 11. Calibration／Validation／Test 資料流程",
+      "source_line": 680,
+      "source_section_sha256_lf_trimmed": "ebf7d8d6a560b191020661984063bd7087a09b3ffd9396be5aa171c4cdb77b11",
+      "destination": "workflow.md"
+    },
+    {
+      "section": 12,
+      "source_heading": "## 12. 統計有效性、Cache 與 Invalidation",
+      "source_line": 694,
+      "source_section_sha256_lf_trimmed": "a584ce788a0f0d0356c0df004896bd8fc422e7d0fd406fbd35c491d532567676",
+      "destination": "shared/contracts_and_runtime.md"
+    },
+    {
+      "section": 13,
+      "source_heading": "## 13. Agent Tools / API 初版介面",
+      "source_line": 716,
+      "source_section_sha256_lf_trimmed": "2692f88ca1becaa29a3ca34b27cbff52431b5bca0f826380f2abafd4571d7fab",
+      "destination": "shared/tools_and_capabilities.md"
+    },
+    {
+      "section": 14,
+      "source_heading": "## 14. Coordinator 的狀態機與 Reference Pseudocode",
+      "source_line": 770,
+      "source_section_sha256_lf_trimmed": "c41be617ed545aa5741dd49d9d2a7efeb9b46d3a14b0132f310f492531e589c7",
+      "destination": "implementation_plan.md"
+    },
+    {
+      "section": 15,
+      "source_heading": "## 15. 三個具體工作案例",
+      "source_line": 825,
+      "source_section_sha256_lf_trimmed": "9bf6ff69a4853014c2f7f7c870229aa5308646770487e88e0d8e8cffe689d16a",
+      "destination": "workflow.md"
+    },
+    {
+      "section": 16,
+      "source_heading": "## 16. 建議的實作目錄結構",
+      "source_line": 854,
+      "source_section_sha256_lf_trimmed": "bbd4282291d80f51046aa3e4362127539ef77e260f69d001ae00bf2a37882814",
+      "destination": "implementation_plan.md"
+    },
+    {
+      "section": 17,
+      "source_heading": "## 17. 分階段實作（Roadmap）",
+      "source_line": 916,
+      "source_section_sha256_lf_trimmed": "1883551047cac846c3302dd1aca424c22dd6142187c8489d35572226762e1e8b",
+      "destination": "implementation_plan.md"
+    },
+    {
+      "section": 18,
+      "source_heading": "## 18. 實驗設計與消融（Ablation Plan）",
+      "source_line": 932,
+      "source_section_sha256_lf_trimmed": "ef2e837f61f9e7610a17c51b46ecb0c5359fc68584505938679059baea79e688",
+      "destination": "research_plan.md"
+    },
+    {
+      "section": 19,
+      "source_heading": "## 19. 驗收清單（Definition of Done）",
+      "source_line": 974,
+      "source_section_sha256_lf_trimmed": "c30a593c2cd219008e73b03c96c31c0d06da5d449165c89cd71f4ab561067eee",
+      "destination": "implementation_plan.md"
+    },
+    {
+      "section": 20,
+      "source_heading": "## 20. 待確認議題（Open Decisions / Implementation Questions）",
+      "source_line": 1011,
+      "source_section_sha256_lf_trimmed": "56d780eded442ecdd3d5d2e41663d1069c91b0f99927fe695add6e1cfb867178",
+      "destination": "implementation_plan.md"
+    },
+    {
+      "section": 21,
+      "source_heading": "## 21. 最小可執行實驗規格（Example Experiment YAML）",
+      "source_line": 1029,
+      "source_section_sha256_lf_trimmed": "063f5fdb98f650e7c7c640474e94e5dabc9a9c2f25ddf5aa2a3b5a44cd1731b8",
+      "destination": "research_plan.md"
+    },
+    {
+      "section": 22,
+      "source_heading": "## 22. 研究定位與最終產物",
+      "source_line": 1100,
+      "source_section_sha256_lf_trimmed": "05646c421228f161efcff0e4b817cddafbfa74db085e5c9aca86bbb60f3fd87e",
+      "destination": "workflow.md"
+    },
+    {
+      "section": 23,
+      "source_heading": "## 23. 實作時的最高優先原則（TL;DR）",
+      "source_line": 1123,
+      "source_section_sha256_lf_trimmed": "f6849dc497a5b6aa58dcd18b39f523dd855f2fce4c620635fbbfa03a0cbc1e3f",
+      "destination": "workflow.md"
+    },
+    {
+      "section": 24,
+      "source_heading": "## 24. QHHG Construction Specification（新增：可實作的模型圖建構規格）",
+      "source_line": 1139,
+      "source_section_sha256_lf_trimmed": "37c16779fb677c73fd4df1ae6a97c44191ddda49f10e51e1bb25f1e0a4575f5e",
+      "destination": "shared/qhhg.md"
+    },
+    {
+      "section": 25,
+      "source_heading": "## 25. ReAct-based Agent Execution Protocol（新增：控制流程、Prompt、工具與回饋規格）",
+      "source_line": 1507,
+      "source_section_sha256_lf_trimmed": "a2443a169fad46e45c7e5852eb5304677211f0b135f99811f1e024d873e0c6e4",
+      "destination": "shared/contracts_and_runtime.md"
+    },
+    {
+      "section": 26,
+      "source_heading": "## 26. 與既有規格的整合、遷移與新增驗收（新增）",
+      "source_line": 1824,
+      "source_section_sha256_lf_trimmed": "19b884584517b53383a57cdaf85ac921c67225b2ea00d93fbfb3095cefc19829",
+      "destination": "implementation_plan.md"
+    }
+  ],
+  "normalization_log": "MIGRATION.md",
+  "notes": [
+    "Original numbered section identifiers and historical source hashes are preserved for provenance; current ownership was authorized to change in split.3.",
+    "The original single-file source is absent from this workspace at this update; its recorded hash could not be recomputed.",
+    "The pre-change 29-file split.2 package is preserved in archive/v0.2-split.2_seven_roles.zip with file hashes and verified CRC.",
+    "Split.3 replaces the seven-role active layout with four policy agents, merges Activation and Quantizer, and moves Profiling and Compiler to deterministic non-LLM modules.",
+    "Global RUN_MILP migrates to RUN_SEARCH; local SOLVE_MILP and solve_milp remain, with explicit legacy adapters required.",
+    "Original experiment numeric settings are retained; YAML indexes, search limits and canonical backend name were intentionally updated.",
+    "LP_RELAXATION_REPAIR and PARETO_BEAM are disabled specification extensions until concrete adapters are implemented and verified.",
+    "Prompt drafts, policy files and backend settings are specification examples; no loader, schema compiler, agent runtime or live API call is implemented by this package."
+  ],
+  "supplements": [
+    {
+      "version": "v0.2-split.2",
+      "date": "2026-11-09",
+      "basis": "User authorized supplement: initial OpenRouter LLM backend with ReAct control.",
+      "design_decision": "D-19",
+      "design_file": "shared/openrouter_react.md",
+      "configuration_file": "configs/llm_backend.example.yaml",
+      "existing_source_section_update": "Implementation §20.10: OpenRouter/ReAct selected; model, limits and adapter remain unresolved.",
+      "source_file_modified": false,
+      "runtime_implemented": false,
+      "live_api_called": false
+    },
+    {
+      "version": "v0.2-split.3",
+      "date": "2026-11-12",
+      "basis": "User authorized four-agent MAS with independent Search Agent",
+      "design_decisions": [
+        "D-01",
+        "D-10",
+        "D-11",
+        "D-13",
+        "D-17",
+        "D-19",
+        "D-20"
+      ],
+      "active_roles": [
+        "coordinator",
+        "quantization_policy",
+        "evaluation",
+        "search"
+      ],
+      "control_protocol": "shared/contracts_and_runtime.md#four-agent-task-protocol",
+      "research_comparison": "Four agents vs three agents with Search policy transferred to Coordinator and identical tools, candidate universe, data and total budgets",
+      "original_source_file_present": false,
+      "runtime_implemented": false,
+      "live_api_called": false,
+      "ppt_modified": false
+    }
+  ],
+  "source_verification_at_update": {
+    "source_file_present": false,
+    "original_source_hash_recomputed": false,
+    "historical_source_hash_preserved": true,
+    "basis": "Existing v0.2-split.2 package; immutable ZIP snapshot with per-file hashes and CRC verification",
+    "snapshot_ref": "archive/v0.2-split.2_snapshot_manifest.json"
+  },
+  "source_section_hashes_are_historical_not_current_destination_hashes": true,
+  "active_agents": [
+    {
+      "role": "coordinator",
+      "spec": "agents/coordinator.md",
+      "policy": "configs/agent_policies/coordinator.yaml"
+    },
+    {
+      "role": "quantization_policy",
+      "spec": "agents/quantization_policy.md",
+      "policy": "configs/agent_policies/quantization_policy.yaml"
+    },
+    {
+      "role": "evaluation",
+      "spec": "agents/evaluation.md",
+      "policy": "configs/agent_policies/evaluation.yaml"
+    },
+    {
+      "role": "search",
+      "spec": "agents/search.md",
+      "policy": "configs/agent_policies/search.yaml"
+    }
+  ],
+  "non_llm_tool_modules": [
+    {
+      "module_id": "profiling",
+      "spec": "modules/profiling.md",
+      "configuration": "configs/modules/profiling.yaml",
+      "llm_enabled": false
+    },
+    {
+      "module_id": "compiler",
+      "spec": "modules/compiler.md",
+      "configuration": "configs/modules/compiler.yaml",
+      "llm_enabled": false
+    }
+  ],
+  "current_package_hash_policy": "Every file except source_manifest.json is listed by raw-byte SHA256; original section hashes remain historical provenance.",
+  "current_package_files": [
+    {
+      "path": "agents/coordinator.md",
+      "sha256": "d045cd3bac9bbf41da3c0f45c7ccef9a2b00a0d864a325e7320d7f15828367b7",
+      "bytes": 9630
+    },
+    {
+      "path": "agents/evaluation.md",
+      "sha256": "b2b7a6625fe4fc26e69983600acbdae30c8eb26c9e42f2771631f6100d8dac93",
+      "bytes": 14239
+    },
+    {
+      "path": "agents/quantization_policy.md",
+      "sha256": "22bb9ddf2f35790e608729ec328183f1d8feb59463891653531c53614d8bb8ba",
+      "bytes": 12616
+    },
+    {
+      "path": "agents/search.md",
+      "sha256": "335d9435bd39ee026845d3e52c7cad60048ecd0e9762d432dbdb96250d9edd54",
+      "bytes": 11991
+    },
+    {
+      "path": "archive/README.md",
+      "sha256": "efdeb30eb114cb9b6bb822e8163dc6b247cbf0919b7716ed4e2a7bf53b302ebb",
+      "bytes": 572
+    },
+    {
+      "path": "archive/v0.2-split.2_seven_roles.zip",
+      "sha256": "d51152a62913105d4a7b162864da01202da5a732964833157d41f68e66935990",
+      "bytes": 118976
+    },
+    {
+      "path": "archive/v0.2-split.2_snapshot_manifest.json",
+      "sha256": "f62f96094bc14904bb1d242f3f595c31f09e3b802ff0a8399b64289d681338fd",
+      "bytes": 5118
+    },
+    {
+      "path": "configs/agent_policies/coordinator.yaml",
+      "sha256": "26691fbe46487f74639bb6c01a0c0e81ed8000194d55b6834129612c8e3fe073",
+      "bytes": 8141
+    },
+    {
+      "path": "configs/agent_policies/evaluation.yaml",
+      "sha256": "4eedeec89387ef036afff14b2541d0a3cc231fc95a9d8a845d7ad337cb811f7c",
+      "bytes": 6356
+    },
+    {
+      "path": "configs/agent_policies/quantization_policy.yaml",
+      "sha256": "66ed7ac0d12224e60ba14481f5e6badad3427a0cc4e0b73ba75160edc62cf123",
+      "bytes": 5142
+    },
+    {
+      "path": "configs/agent_policies/search.yaml",
+      "sha256": "d7c58c8600d42c2ef4af31fb5476e61a636b8a706ec2dd930d709632ccd94849",
+      "bytes": 7081
+    },
+    {
+      "path": "configs/capability_registry.example.yaml",
+      "sha256": "f89167b86485475ea5ea53deacded817281c32269f392c294085bc0157c3903c",
+      "bytes": 4311
+    },
+    {
+      "path": "configs/experiment.example.yaml",
+      "sha256": "364b8ce11993e790edc27de2ee3b63a7aacbb861e8a84aa96cfa7956fddbffd8",
+      "bytes": 6207
+    },
+    {
+      "path": "configs/llm_backend.example.yaml",
+      "sha256": "e8ebe1c12467b949dbf89ca732bec9114dfb8ddedfa5691453a2e7d1a42fc16a",
+      "bytes": 7262
+    },
+    {
+      "path": "configs/modules/compiler.yaml",
+      "sha256": "a0d756f03cce5214980a280fced83e313a11a391c3efd2c8f2ec8c2a7c6edf19",
+      "bytes": 2142
+    },
+    {
+      "path": "configs/modules/profiling.yaml",
+      "sha256": "64c50d81e26eeee9e53a64b5abc09b64e6250b3afdcd107331e7c0a3a0d00054",
+      "bytes": 2466
+    },
+    {
+      "path": "configs/README.md",
+      "sha256": "be2f956b9d719af2ae351773f0237825f3519a2e3d7e63d20222c045b0a59c0c",
+      "bytes": 10523
+    },
+    {
+      "path": "implementation_plan.md",
+      "sha256": "6b36f2ce962d9ef939e9672a294ed9799d352dbfef52a901c230194be51d8b76",
+      "bytes": 19721
+    },
+    {
+      "path": "MIGRATION.md",
+      "sha256": "9d6176175b996eb4f93e7570fb7f767b987ffe50fb75e47e406b0df05ab9b7b6",
+      "bytes": 9419
+    },
+    {
+      "path": "modules/compiler.md",
+      "sha256": "d3960344e4f671f0954e4a091d66527683e6716899a73fe0bbb5ccde90292f30",
+      "bytes": 6723
+    },
+    {
+      "path": "modules/profiling.md",
+      "sha256": "f0fe6d8547cdd319bb074281f01da52f68392656d2754e908773856fdfeafe4c",
+      "bytes": 9055
+    },
+    {
+      "path": "README.md",
+      "sha256": "1d54e463f16ccf239905f5252932a49e843351240aa87ef23e3b9a5331695c99",
+      "bytes": 5817
+    },
+    {
+      "path": "research_plan.md",
+      "sha256": "b0d189df4dac90fea0f59809f8d22bbe1f375ecd8611a9ba073dd9cb19d99c75",
+      "bytes": 8068
+    },
+    {
+      "path": "shared/contracts_and_runtime.md",
+      "sha256": "c96abe1bca3f5694bd6e7a320e078f04cd8539ea95c2d21aee444944602fd2f4",
+      "bytes": 38372
+    },
+    {
+      "path": "shared/openrouter_react.md",
+      "sha256": "aa7d0dcaf633a07bd6a2ca619127d0d825d1b83922bdeed8550792cdc5c1d63b",
+      "bytes": 15261
+    },
+    {
+      "path": "shared/qhhg.md",
+      "sha256": "5d0041f02d47c631b592c8d11120e4125db714750dd25bee3fc46f5134a09dcf",
+      "bytes": 23960
+    },
+    {
+      "path": "shared/tools_and_capabilities.md",
+      "sha256": "8cb32f17b3992cd8951e33f44fb586b32afadc5c074571fb1c6e41c1d59e6469",
+      "bytes": 9038
+    },
+    {
+      "path": "validation_report.json",
+      "sha256": "93c6a877fcaa216ebcab1633b46f327534ffe9fe09737f2ae344e3ba033d2624",
+      "bytes": 2328
+    },
+    {
+      "path": "workflow.md",
+      "sha256": "1cfa7d7ba8308954ea43a4e141dd81f028b8539cf69d7d8707f63a6e63d38cbd",
+      "bytes": 18772
+    }
+  ],
+  "current_package_file_count_including_manifest": 30
+}

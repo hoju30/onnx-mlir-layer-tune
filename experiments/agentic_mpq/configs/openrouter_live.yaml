@@ -1,0 +1,38 @@
+# Runtime configuration for live OpenRouter calls (probe / live-demo). Not the spec example:
+# ../agentic_mpq_spec_v0.2/configs/llm_backend.example.yaml stays the design document.
+# Values chosen on 2026-11-12 for the first API smoke test; review them before running.
+provider: "OPENROUTER"
+base_url: "https://openrouter.ai/api/v1"
+endpoint: "/chat/completions"
+api_key_env: "OPENROUTER_API_KEY"
+model_env: "OPENROUTER_MODEL"
+# OpenRouter's slug for claude-sonnet-5-5 (its listing also gives the dated canonical slug
+# anthropic/claude-sonnet-5.5-20260928; the probe records which one responses carry).
+model_id: "anthropic/claude-sonnet-5.5"
+model_resolution:
+  allow_role_model_override: false
+routing:
+  provider_only: ["anthropic"]      # Anthropic's own endpoint; one slug, so the provider is fixed
+  allow_fallbacks: false
+  require_parameters: true
+request:
+  stream: false
+  max_output_tokens: 4096           # thinking tokens count toward this limit; every request first holds
+                                    # its upper bound (output limit x price) in the asking task's llm_micro_usd
+  request_timeout_seconds: 300
+  max_attempts: 3                   # retries only HTTP 429 / 502 / 503, each with a new reservation
+  reasoning_effort: "low"           # sent as reasoning.effort; null leaves the provider default
+  include_usage: true               # asks OpenRouter for usage.cost in every response
+tool_protocol:
+  strict: false
+  tool_choice: "auto"               # the model rejects a forced tool_choice
+  preserve_reasoning_details: true  # replay reasoning_details unchanged (append-only history)
+retry_policy:
+  backoff_seconds: 5
+budgets:
+  max_llm_tokens: 1000000
+  max_usd: 3.0
+pricing:
+  input_usd_per_million: 2.0
+  output_usd_per_million: 10.0
+  source: "https://openrouter.ai/api/v1/models (anthropic/claude-sonnet-5.5), read 2026-11-12"

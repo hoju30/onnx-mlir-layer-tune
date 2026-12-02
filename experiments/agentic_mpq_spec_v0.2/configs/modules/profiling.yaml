@@ -1,0 +1,58 @@
+# 四 Agent 規格與配置範例；尚無 loader，能力須啟動探測後才能執行。
+spec_metadata:
+  format: "mpq-tool-module-spec/0.2"
+  package_version: "v0.2-split.3"
+  date: "2026-11-12"
+  status: "SPEC_EXAMPLE_NOT_RUNTIME_CONFIG"
+  loader_implemented: false
+  source_manifest_ref: "../../source_manifest.json"
+module_id: "profiling"
+execution_kind: "deterministic_tool_module"
+llm_enabled: false
+agent_delegation_target: false
+grant_budget: false
+modify_global_hard_limits: false
+accept_global_best: false
+references:
+  module_spec: "../../modules/profiling.md"
+  shared_protocol: "../../shared/contracts_and_runtime.md"
+  qhhg_spec: "../../shared/qhhg.md"
+  experiment: "../experiment.example.yaml"
+  capabilities: "../capability_registry.example.yaml"
+policy_owners:
+  - "evaluation"
+  - "coordinator"
+operations:
+  build_quant_graph:
+    mapping_kind: "proposed_typed_tool"
+    tool_ref: "../../shared/tools_and_capabilities.md::build_quant_graph"
+  detect_architecture_patterns:
+    mapping_kind: "proposed_typed_tool"
+    tool_ref: "../../shared/tools_and_capabilities.md::detect_architecture_patterns"
+  prepare_calibration:
+    mapping_kind: "proposed_typed_tool"
+    tool_ref: "../../shared/tools_and_capabilities.md::prepare_calibration"
+  prepare_calibration_then_version_manifest:
+    mapping_kind: "deterministic_adapter_workflow"
+    operations:
+      - "prepare_calibration"
+      - "version_manifest_and_coverage"
+    adapter_ref: null
+  collect_profile:
+    mapping_kind: "proposed_typed_tool"
+    tool_ref: "../../shared/tools_and_capabilities.md::collect_profile"
+  query_graph_and_pattern_evidence:
+    mapping_kind: "deterministic_qhhg_query_adapter"
+    contract_ref: "../../shared/qhhg.md"
+    adapter_ref: null
+execution_requirements:
+  require_registered_verified_adapter: true
+  require_authorized_task_and_budget_grant: true
+  sampling_strategy_ref: "runtime.authorized_sampling_plan_and_experiment.data.calibration"
+  seed_ref: "experiment.data.calibration.seed"
+  report_numeric_statistics_only_from_tools: true
+  version_sample_ids_preprocessing_stats_and_coverage: true
+boundaries:
+  - "不使用 LLM、Prompt 或自主 role loop。"
+  - "按已授權策略實際抽樣、建圖、統計與覆蓋分析；風險診斷政策及追加採樣提案屬 Evaluation。"
+  - "數值工具結果不等於已量測 Interaction；不自行決定 Precision 或調整預算。"

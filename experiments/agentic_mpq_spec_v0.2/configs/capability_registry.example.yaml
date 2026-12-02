@@ -1,0 +1,153 @@
+# 能力登錄格式提案；所有 reported 項目均未經本次程式碼或工具探測驗證。
+spec_metadata:
+  format: "mpq-capability-spec/0.2"
+  package_version: "v0.2-split.3"
+  date: "2026-11-12"
+  status: "UNVERIFIED_TEMPLATE"
+  source: "原始 v0.2 §13.1；reported 只記錄原範例，不能授權執行"
+  loader_implemented: false
+  verification_evidence_ref: null
+verification_policy:
+  require_startup_probe: true
+  missing_or_unverified_is_executable: false
+  policy_enabled_cannot_override_capability: true
+  format_operator_axis_compatibility_required: true
+capabilities:
+  formats:
+    INT4:
+      fake_quant:
+        reported: true
+        verified: false
+        probe_required: true
+      kernel_acceleration:
+        reported: false
+        verified: false
+    INT8:
+      fake_quant:
+        reported: true
+        verified: false
+        probe_required: true
+      kernel_acceleration:
+        reported: false
+        verified: false
+    Posit4:
+      fake_quant:
+        reported: true
+        verified: false
+        probe_required: true
+      kernel_acceleration:
+        reported: false
+        verified: false
+    FP16:
+      fake_quant:
+        reported: true
+        verified: false
+        probe_required: true
+      kernel_acceleration:
+        reported: "unspecified"
+        verified: false
+  transforms:
+    NONE:
+      reported_enabled: true
+      verified: false
+      probe_required: true
+    OS_PLUS:
+      enabled: false
+      verified: false
+      stage: "V1_IMPLEMENTATION"
+    ROTATION:
+      enabled: false
+      verified: false
+      stage: "FUTURE"
+  quantizer:
+    verification_status: "UNVERIFIED_TEMPLATE"
+    symmetry:
+      - "SYMMETRIC"
+    signedness:
+      - "SIGNED"
+    calibration_mode:
+      - "STATIC"
+    granularity:
+      - "PER_TENSOR"
+      - "PER_CHANNEL"
+    calibration_method:
+      - "MINMAX"
+      - "PERCENTILE"
+      - "MSE"
+      - "KL"
+    rounding:
+      NEAREST:
+        verified: false
+        probe_required: true
+      STOCHASTIC:
+        verified: false
+        probe_required: true
+        rng_policy_ref: null
+      OPTIMIZED:
+        enabled: false
+        verified: false
+        algorithm_ref: null
+    operator_tensor_axis_support_ref: null
+  estimators:
+    BC:
+      reported: true
+      verified: false
+      probe_required: true
+    SQNR:
+      reported: true
+      verified: false
+      probe_required: true
+  interaction_methods:
+    SELECTIVE_PAIRWISE:
+      enabled: false
+      verified: false
+      stage: "V1_PROPOSED"
+    BLOCK_EVAL:
+      enabled: false
+      verified: false
+      stage: "V1_PROPOSED"
+    CONDITIONAL_EVAL:
+      enabled: false
+      verified: false
+      stage: "V1_PROPOSED"
+  tool_adapter_verification_ref: null
+  search_backends:
+    MILP_HIGHS:
+      baseline_requested: true
+      reported: true
+      enabled: false
+      verified: false
+      probe_required: true
+      implementation_status: "REPORTED_EXISTING_BASELINE_NOT_INSPECTED_IN_THIS_PACKAGE"
+      tool_ref: "../shared/tools_and_capabilities.md::solve_milp"
+      finite_time_limit_required: true
+    LP_RELAXATION_REPAIR:
+      enabled: false
+      verified: false
+      adapter_ref: null
+      implementation_status: "SPEC_EXTENSION_NOT_IMPLEMENTED_OR_VERIFIED"
+      require_repair_and_full_constraint_check: true
+      required_settings_ref: "experiment.search.strategy_extensions.LP_RELAXATION_REPAIR.required_before_enable"
+    PARETO_BEAM:
+      enabled: false
+      verified: false
+      adapter_ref: null
+      implementation_status: "SPEC_EXTENSION_NOT_IMPLEMENTED_OR_VERIFIED"
+      required_settings_ref: "experiment.search.strategy_extensions.PARETO_BEAM.required_before_enable"
+  tool_modules:
+    profiling:
+      execution_kind: "deterministic_tool_module"
+      llm_enabled: false
+      enabled: false
+      verified: false
+      probe_required: true
+      config_ref: "modules/profiling.yaml"
+    compiler:
+      execution_kind: "deterministic_tool_module"
+      llm_enabled: false
+      enabled: false
+      verified: false
+      probe_required: true
+      config_ref: "modules/compiler.yaml"
+  legacy_backend_aliases:
+    HIGHS_MILP: "MILP_HIGHS"

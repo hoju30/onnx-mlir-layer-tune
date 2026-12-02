@@ -41,6 +41,7 @@ Usage:
 """
 import argparse
 import glob
+import hashlib
 import json
 import os
 import random
@@ -62,7 +63,21 @@ DEFAULT_MODEL_DIR = ROOT / "experiments/imagenet100/model_dataset/mobilenetv2/ti
 
 # Candidate formats: the set docs/MixedPrecisionFormats.md is about.
 FORMATS = ["int4", "int5", "int6", "int7", "int8", "p4e1", "p6e1", "p8e1", "f16", "bf16", "fp32"]
-POSIT_FORMATS = ("p4e1", "p6e1", "p8e1")     # the only posit formats the pass can quantize weights for
+# The native posit runtime's (nbits, es) pairs (src/bash/build_model11_sos.sh, src/posit_runtime.cpp's
+# POSIT_RUNTIME_FMT_*): 4-7 and 9 bits with es 0-3; 8, 10-16 and 32 bits with es 0-2. The pass quantizes weights in
+# each (a rounding table for nbits <= 8, Universal's own conversion above) and activations through posit.round_f32
+# (nbits <= 8) or the posit runtime built with the format's define (build_posit_runtime).
+NATIVE_POSIT_FORMATS = tuple(f"p{n}e{es}" for n in (4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 32)
+                             for es in range(4 if n in (4, 5, 6, 7, 9) else 3))
+POSIT_FORMATS = NATIVE_POSIT_FORMATS          # the posit formats the pass can quantize weights and activations in
+POSIT_LUT_MAX_BITS = 8                        # kPositLutMaxBits: posit.round_f32 tables (wider: posit runtime)
+LEGACY_POSIT_RUNTIME_FORMATS = ("p4e1", "p6e1", "p8e1")     # build_posit_runtime's default object
+
+
+def posit_spec(fmt):
+    """(nbits, es) of a native posit format tag p<N>e<ES>, else None."""
+    m = re.fullmatch(r"p(\d+)e(\d+)", fmt) if isinstance(fmt, str) else None
+    return (int(m[1]), int(m[2])) if m and fmt in NATIVE_POSIT_FORMATS else None
 WEIGHT_OPS = ("Conv", "Gemm", "MatMul")      # operand 1 is the weight
 UNARY_OPS = WEIGHT_OPS + ("Relu", "AveragePool", "GlobalAveragePool", "MaxPool")
 BINARY_OPS = ("Add", "Sub", "Mul", "Div")
@@ -304,6 +319,16 @@ def int_qparams(lo, hi, bits):
     return scale, zp
 
 
+def int_qparams_symmetric(lo, hi, bits):
+    """Symmetric `bits`-bit integer of the range [lo, hi]: threshold T = max(|lo|, |hi|), scale T / (2^(bits-1) - 1),
+    zero point 0, codes over the full [qmin, qmax] (the pass's intSymmetricParams with MIXEDP_STATS_SYMMETRIC=1)."""
+    qmax = (1 << (bits - 1)) - 1
+    scale = max(abs(lo), abs(hi)) / qmax
+    if not scale > 0.0:                      # tensor is identically zero
+        scale = 1.0
+    return scale, 0
+
+
 def random_config(nodes, weight_formats, act_formats, seed):
     rng = random.Random(seed)
     cfg = {}
@@ -324,9 +349,11 @@ def identity_config(nodes):
                         "a": "fp32"} for n in nodes}
 
 
-def node_formats_env(cfg, nodes, ranges):
+def node_formats_env(cfg, nodes, ranges, symmetric=False):
     """MIXEDP_NODE_FORMATS for a config: int activation formats get the calibrated
-    scale/zero-point of the node's own tensors (x,y for unary ops; a,b,y for binary)."""
+    scale/zero-point of the node's own tensors (x,y for unary ops; a,b,y for binary);
+    symmetric: int_qparams_symmetric of those ranges instead of int_qparams."""
+    qparams = int_qparams_symmetric if symmetric else int_qparams
     entries = []
     for n in nodes:
         c = cfg[n["name"]]
@@ -336,7 +363,7 @@ def node_formats_env(cfg, nodes, ranges):
         parts.append(f"a={c['a']}")
         if c["a"].startswith("int"):
             for t in n["act_tensors"]:
-                scale, zp = int_qparams(*ranges[t], int(c["a"][3:]))
+                scale, zp = qparams(*ranges[t], int(c["a"][3:]))
                 parts += [repr(float(scale)), str(zp)]
         entries.append(":".join(parts))
     return ",".join(entries)
@@ -360,15 +387,35 @@ def expected_sites(cfg, nodes):
 # --------------------------------------------------------------------------- #
 # Compile + run
 # --------------------------------------------------------------------------- #
-def build_posit_runtime(tools, work):
-    obj = work / "posit_runtime_p4e1_p6e1_p8e1.o"
+def posit_runtime_formats(activation_formats):
+    """The posit formats a compiled model calls the posit runtime for, given the activation formats it uses: those
+    wider than POSIT_LUT_MAX_BITS (posit.from_f32 / to_f32; weights and narrower activations need no runtime), plus
+    the default trio so one object serves both. None (build_posit_runtime's default object) when there are none."""
+    wide = sorted({f for f in activation_formats if (posit_spec(f) or (0, 0))[0] > POSIT_LUT_MAX_BITS})
+    return sorted(set(LEGACY_POSIT_RUNTIME_FORMATS) | set(wide), key=posit_spec) if wide else None
+
+
+def build_posit_runtime(tools, work, formats=None):
+    """The posit runtime object for the given posit formats (default: p4e1 + p6e1 + p8e1, the object every earlier
+    run linked), compiled once per format set into work. A compiled model needs every posit format its
+    posit.from_f32 / to_f32 ops use (activations wider than POSIT_LUT_MAX_BITS, or MIXEDP_POSIT_ACTIVATION=runtime)."""
+    formats = sorted(set(formats or LEGACY_POSIT_RUNTIME_FORMATS), key=lambda f: posit_spec(f) or (0, 0))
+    bad = [f for f in formats if posit_spec(f) is None]
+    if bad:
+        raise ValueError(f"not native posit formats: {bad}")
+    name = "_".join(formats)
+    if len(name) > 120:                       # file names stay short: the set's size and hash
+        name = f"{len(formats)}formats_{hashlib.sha256(name.encode()).hexdigest()[:12]}"
+    obj = work / f"posit_runtime_{name}.o"
     if not obj.exists():
         flags = ["-DPOSIT_USE_UNIVERSAL", "-DPOSIT_RUNTIME_SINGLE_FORMAT=1", "-DPOSIT_BUILD_MIXED_OFF=1",
-                 *[f"-DPOSIT_RUNTIME_FMT_{f.upper()}=1" for f in POSIT_FORMATS],
+                 *[f"-DPOSIT_RUNTIME_FMT_{f.upper()}=1" for f in formats],
                  f"-I{tools.universal_inc}", f"-I{tools.mlir_inc}", "-I/usr/local/include"]
-        _, dt = run([tools.clangxx, "-std=c++20", "-O3", "-fPIC", "-c", tools.posit_rt, *flags, "-o", obj],
+        tmp = obj.with_name(obj.name + f".tmp{os.getpid()}")
+        _, dt = run([tools.clangxx, "-std=c++20", "-O3", "-fPIC", "-c", tools.posit_rt, *flags, "-o", tmp],
                     timeout=1800)
-        log(f"  built posit runtime (p4e1+p6e1+p8e1) in {dt:.0f}s")
+        os.replace(tmp, obj)
+        log(f"  built posit runtime ({'+'.join(formats)}) in {dt:.0f}s")
     return obj
 
 
@@ -395,7 +442,7 @@ def set_symbol_postfix(mlir_path, postfix):
 
 
 def build_so(tools, work, tag, base_mlir, node_formats, posit_obj, uses_posit=None, uses_f16=None, opt="O3",
-             constants_to_file=False, krnl_opt=None, bytecode=False):
+             constants_to_file=False, krnl_opt=None, bytecode=False, pass_env=None):
     """node_formats=None -> plain FP32 build without the pass. uses_posit / uses_f16 override what is otherwise read
     off node_formats (needed for graphs whose posit / f16 QDQ does not come from it, e.g. --mixedp-collect-stats).
     opt is the optimization level of both the Krnl lowering and clang (O3 for evaluated models; the very large
@@ -408,14 +455,15 @@ def build_so(tools, work, tag, base_mlir, node_formats, posit_obj, uses_posit=No
     bytecode: every intermediate file is MLIR bytecode (.mlirbc, onnx-mlir-opt --emit-bytecode), base_mlir may be
     either form. Weights are raw bytes there instead of hex text: Qwen3-0.6B's import is 3.0 GB instead of 6.0 GB,
     one read + write 4.3 s instead of 19 s at a 6.3 GB instead of 10.9 GB peak, and the output is the same (mlir-
-    translate reads the bytecode; the .ll is byte-identical). The IR op counts (ir_after_pass, ...) need text: None."""
+    translate reads the bytecode; the .ll is byte-identical). The IR op counts (ir_after_pass, ...) need text: None.
+    pass_env: extra environment of the mixed-precision pass (e.g. MIXEDP_POSIT_ACTIVATION), for this build only."""
     steps, warnings, stats = {}, [], None
     ext, emit = (".mlirbc", ["--emit-bytecode"]) if bytecode else (".mlir", [])
     src = base_mlir
     if node_formats is not None:
         src = work / f"{tag}.mixed.onnx{ext}"
         r, steps["mixed_pass"] = run([tools.opt, base_mlir, "--shape-inference", "--convert-onnx-to-mixed-precision",
-                                      *emit, "-o", src], env={"MIXEDP_NODE_FORMATS": node_formats})
+                                      *emit, "-o", src], env={**(pass_env or {}), "MIXEDP_NODE_FORMATS": node_formats})
         warnings = [l for l in r.stderr.splitlines() if "warning" in l.lower()]
         stats = None if bytecode else ir_stats(src.read_text())
     if uses_posit is None:
@@ -525,44 +573,84 @@ def ort_logits(model_path, inputs):
 # --------------------------------------------------------------------------- #
 POSIT_ORACLE_SRC = r"""
 #include <universal/number/posit/posit.hpp>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <limits>
 #include <vector>
 using sw::universal::posit;
-template <int N, int ES> void go(const char *i, const char *o) {
-  FILE *f = fopen(i, "rb"); std::vector<float> v; float x;
+// float -> posit<N,ES> -> float for one format (N, ES from the build's -D flags); non-finite -> NaN like the pass.
+// "values" mode: every finite value of the format, ascending (nbits <= 16).
+int main(int argc, char **a) {
+  if (argc == 3 && std::strcmp(a[1], "--values") == 0) {
+    if (POSIT_N > 16) return 2;
+    std::vector<float> v;
+    long half = 1L << (POSIT_N - 1);
+    for (long s = -half + 1; s < half; ++s) {
+      posit<POSIT_N, POSIT_ES> p; p.setbits(static_cast<unsigned long long>(s) & ((1ULL << POSIT_N) - 1));
+      v.push_back(static_cast<float>(p));
+    }
+    FILE *f = fopen(a[2], "wb"); fwrite(v.data(), 4, v.size(), f); fclose(f);
+    return 0;
+  }
+  if (argc != 3) return 1;
+  FILE *f = fopen(a[1], "rb"); std::vector<float> v; float x;
   while (fread(&x, 4, 1, f) == 1) v.push_back(x); fclose(f);
-  for (auto &e : v) { posit<N, ES> p; p = e; e = static_cast<float>(p); }
-  f = fopen(o, "wb"); fwrite(v.data(), 4, v.size(), f); fclose(f);
-}
-int main(int, char **a) {
-  int n = atoi(a[1]), es = atoi(a[2]);
-  if (n == 4 && es == 1) go<4, 1>(a[3], a[4]);
-  else if (n == 6 && es == 1) go<6, 1>(a[3], a[4]);
-  else if (n == 8 && es == 1) go<8, 1>(a[3], a[4]);
-  else return 1;
+  for (auto &e : v) {
+    if (!std::isfinite(e)) { e = std::numeric_limits<float>::quiet_NaN(); continue; }
+    posit<POSIT_N, POSIT_ES> p; p = e; e = static_cast<float>(p);
+  }
+  f = fopen(a[2], "wb"); fwrite(v.data(), 4, v.size(), f); fclose(f);
 }
 """
 
 
 class PositOracle:
-    """Universal's float -> posit<N,ES> -> float, elementwise (same helper as test/mixed_precision/)."""
+    """Universal's float -> posit<N,ES> -> float, elementwise, for any native posit format: one small executable per
+    format, compiled on first use into work (named by the source hash, so it is reused across runs)."""
 
     def __init__(self, tools, work):
-        self.tools, self.work, self.exe, self.lock = tools, work, None, threading.Lock()
+        self.tools, self.work, self.exes, self.lock = tools, Path(work), {}, threading.Lock()
+
+    def _exe(self, fmt):
+        spec = posit_spec(fmt)
+        if spec is None:
+            raise ValueError(f"{fmt} is not a native posit format")
+        with self.lock:
+            if fmt not in self.exes:
+                tag = hashlib.sha256(POSIT_ORACLE_SRC.encode()).hexdigest()[:10]
+                exe = self.work / f"posit_oracle_{fmt}_{tag}"
+                if not exe.exists():
+                    self.work.mkdir(parents=True, exist_ok=True)
+                    src = self.work / f"posit_oracle_{tag}.cpp"
+                    if not src.exists():
+                        src.write_text(POSIT_ORACLE_SRC)
+                    tmp = exe.with_name(exe.name + f".tmp{os.getpid()}")
+                    run([self.tools.clangxx, "-std=c++20", "-O2", f"-I{self.tools.universal_inc}",
+                         f"-DPOSIT_N={spec[0]}", f"-DPOSIT_ES={spec[1]}", src, "-o", tmp])
+                    os.replace(tmp, exe)
+                self.exes[fmt] = exe
+            return self.exes[fmt]
 
     def __call__(self, x, fmt):
-        with self.lock:
-            if self.exe is None:
-                src, self.exe = self.work / "posit_oracle.cpp", self.work / "posit_oracle"
-                src.write_text(POSIT_ORACLE_SRC)
-                run([self.tools.clangxx, "-std=c++20", "-O2", f"-I{self.tools.universal_inc}", src, "-o", self.exe])
+        exe = self._exe(fmt)
         x = np.ascontiguousarray(x, dtype="<f4")
         with tempfile.TemporaryDirectory(dir=self.work) as d:
             fi, fo = Path(d) / "in.bin", Path(d) / "out.bin"
             x.tofile(fi)
-            run([self.exe, fmt[1], fmt[3], fi, fo])
+            run([exe, fi, fo])
             return np.fromfile(fo, dtype="<f4").reshape(x.shape)
+
+    def values(self, fmt):
+        """Every finite value of fmt, ascending (nbits <= 16): the decoded bit patterns except NaR."""
+        if posit_spec(fmt) is None or posit_spec(fmt)[0] > 16:
+            raise ValueError(f"{fmt}: values are listed for native posit formats of at most 16 bits")
+        exe = self._exe(fmt)
+        with tempfile.TemporaryDirectory(dir=self.work) as d:
+            fo = Path(d) / "values.bin"
+            run([exe, "--values", fo])
+            return np.fromfile(fo, dtype="<f4")
 
 
 def np_fake_quant_weight(w, fmt, posit_oracle):

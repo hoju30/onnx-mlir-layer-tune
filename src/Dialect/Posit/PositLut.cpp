@@ -22,8 +22,10 @@
 // oracle -- so the table reproduces Universal exactly (ties, underflow,
 // saturation and all) by construction rather than by re-deriving posit
 // rounding rules -- and then each element costs one binary search over at
-// most 2^N-2 boundaries instead of a general posit encode. Larger N would
-// need a prohibitively large table and is not wired up.
+// most 2^N-2 boundaries instead of a general posit encode. Tables are built
+// for N <= kPositLutMaxBits (every es of the native format list); wider
+// formats (9-16 and 32 bits) are converted element by element with Universal
+// itself (fakeQuantPositDirect), which needs no table.
 //
 //===----------------------------------------------------------------------===//
 
@@ -74,9 +76,9 @@ bool buildPositLutT(PositLut &lut) {
   // monotone-encoding property).
   lut.values.resize(static_cast<size_t>(count - 1));
   for (int64_t sVal = -half + 1; sVal < half; ++sVal) {
-    uint8_t raw = static_cast<uint8_t>(sVal) & static_cast<uint8_t>(count - 1);
+    uint64_t raw = static_cast<uint64_t>(sVal) & static_cast<uint64_t>(count - 1);
     posit<N, ES> p;
-    p.setbits(static_cast<uint64_t>(raw));
+    p.setbits(raw);
     lut.values[static_cast<size_t>(sVal + half - 1)] = static_cast<float>(p);
   }
 
@@ -117,20 +119,53 @@ bool buildPositLutT(PositLut &lut) {
   return true;
 }
 
-// Dispatch table for the (nbits, es) pairs the mixed-precision candidate
-// format set needs (p4e1/p6e1/p8e1). sw::universal::posit<N,ES> requires N/ES
-// as compile-time template parameters, so -- same as
-// experiments/common/posit_fakequant.cpp's own roundtrip<N,ES> dispatch --
-// this is a finite switch rather than a fully generic function; extend here
-// if more (nbits,es) pairs are needed later.
+// Every (nbits, es) pair the native posit runtime is built for
+// (src/bash/build_model11_sos.sh's runtime_format_define_for and
+// src/posit_runtime.cpp's POSIT_RUNTIME_FMT_*): 4-7 and 9 bits with es 0-3;
+// 8, 10-16 and 32 bits with es 0-2. sw::universal::posit<N,ES> takes N/ES as
+// template parameters, so the dispatch is this finite list.
+#define ONNX_MLIR_NATIVE_POSIT_FORMATS(X)                                      \
+  X(4, 0) X(4, 1) X(4, 2) X(4, 3) X(5, 0) X(5, 1) X(5, 2) X(5, 3) X(6, 0)      \
+  X(6, 1) X(6, 2) X(6, 3) X(7, 0) X(7, 1) X(7, 2) X(7, 3) X(8, 0) X(8, 1)      \
+  X(8, 2) X(9, 0) X(9, 1) X(9, 2) X(9, 3) X(10, 0) X(10, 1) X(10, 2) X(11, 0)  \
+  X(11, 1) X(11, 2) X(12, 0) X(12, 1) X(12, 2) X(13, 0) X(13, 1) X(13, 2)     \
+  X(14, 0) X(14, 1) X(14, 2) X(15, 0) X(15, 1) X(15, 2) X(16, 0) X(16, 1)     \
+  X(16, 2) X(32, 0) X(32, 1) X(32, 2)
+
+// A table only for N <= kPositLutMaxBits: its size grows as 2^N (and the
+// activation lowering inlines it), so wider formats use fakeQuantPositDirect.
+// (A template, so the wide formats' table builder is never instantiated.)
+template <int N, int ES>
+bool buildPositLutIfSmall(PositLut &lut) {
+  if constexpr (N <= static_cast<int>(kPositLutMaxBits))
+    return buildPositLutT<N, ES>(lut);
+  else
+    return false;
+}
+
 bool buildPositLut(unsigned nbits, unsigned es, PositLut &lut) {
-  if (nbits == 4 && es == 1)
-    return buildPositLutT<4, 1>(lut);
-  if (nbits == 6 && es == 1)
-    return buildPositLutT<6, 1>(lut);
-  if (nbits == 8 && es == 1)
-    return buildPositLutT<8, 1>(lut);
+#define ONNX_MLIR_POSIT_LUT_CASE(N, ES)                                        \
+  if (nbits == N && es == ES)                                                  \
+    return buildPositLutIfSmall<N, ES>(lut);
+  ONNX_MLIR_NATIVE_POSIT_FORMATS(ONNX_MLIR_POSIT_LUT_CASE)
+#undef ONNX_MLIR_POSIT_LUT_CASE
   return false;
+}
+
+// Universal's own float -> posit<N,ES> -> float conversion, element by
+// element; non-finite inputs become NaN as in fakeQuantPositViaLut.
+template <int N, int ES>
+void roundPositDirectT(const float *in, float *out, size_t n) {
+  using sw::universal::posit;
+  for (size_t i = 0; i < n; ++i) {
+    if (!std::isfinite(in[i])) {
+      out[i] = std::numeric_limits<float>::quiet_NaN();
+      continue;
+    }
+    posit<N, ES> p;
+    p = in[i];
+    out[i] = static_cast<float>(p);
+  }
 }
 
 } // namespace
@@ -161,6 +196,27 @@ float fakeQuantPositViaLut(float f, const PositLut &lut) {
       std::upper_bound(lut.thresholds.begin(), lut.thresholds.end(), k) -
       lut.thresholds.begin());
   return lut.values[idx];
+}
+
+bool isNativePositFormat(unsigned nbits, unsigned es) {
+#define ONNX_MLIR_POSIT_KNOWN(N, ES)                                           \
+  if (nbits == N && es == ES)                                                  \
+    return true;
+  ONNX_MLIR_NATIVE_POSIT_FORMATS(ONNX_MLIR_POSIT_KNOWN)
+#undef ONNX_MLIR_POSIT_KNOWN
+  return false;
+}
+
+bool fakeQuantPositDirect(
+    const float *in, float *out, size_t n, unsigned nbits, unsigned es) {
+#define ONNX_MLIR_POSIT_DIRECT_CASE(N, ES)                                     \
+  if (nbits == N && es == ES) {                                                \
+    roundPositDirectT<N, ES>(in, out, n);                                      \
+    return true;                                                               \
+  }
+  ONNX_MLIR_NATIVE_POSIT_FORMATS(ONNX_MLIR_POSIT_DIRECT_CASE)
+#undef ONNX_MLIR_POSIT_DIRECT_CASE
+  return false;
 }
 
 } // namespace onnx_mlir
